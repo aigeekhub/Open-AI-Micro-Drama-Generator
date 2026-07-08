@@ -4,6 +4,8 @@ from typing import Optional
 
 import httpx
 
+from utils.cost_tracker import CostTracker
+
 
 MUAPI_BASE = "https://api.muapi.ai/api/v1"
 POLL_INTERVAL = 3  # seconds
@@ -13,9 +15,12 @@ _SANDBOX_VIDEO_URL = "https://commondatastorage.googleapis.com/gtv-videos-bucket
 
 
 class MuAPIVideoGenerator:
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: Optional[str] = None, cost_tracker: Optional[CostTracker] = None):
         self.api_key = api_key or os.environ["MUAPI_KEY"]
         self.headers = {"x-api-key": self.api_key, "Content-Type": "application/json"}
+        # Optional — only used to report an approximate cost to an embedding
+        # KabOozi host. See utils/cost_tracker.py for what this is (and isn't).
+        self.cost_tracker = cost_tracker
 
     async def generate_video_from_image(
         self,
@@ -65,6 +70,8 @@ class MuAPIVideoGenerator:
             except httpx.HTTPStatusError as exc:
                 if exc.response.status_code in (401, 403):
                     print("[Sandbox] Video generation (Seedance 2) not available — returning placeholder.")
+                    if self.cost_tracker:
+                        self.cost_tracker.record_video("seedance-2-vip", duration, sandbox=True)
                     return _SANDBOX_VIDEO_URL
                 raise
             data = resp.json()
@@ -74,6 +81,8 @@ class MuAPIVideoGenerator:
             raise ValueError(f"No request_id in Seedance 2 VIP response: {data}")
 
         result = await self._poll_until_done(request_id, timeout=600)
+        if self.cost_tracker:
+            self.cost_tracker.record_video("seedance-2-vip", duration)
         return self._extract_url(result)
 
     async def _kling_master(
@@ -95,6 +104,8 @@ class MuAPIVideoGenerator:
             except httpx.HTTPStatusError as exc:
                 if exc.response.status_code in (401, 403):
                     print("[Sandbox] Video generation (Kling Master) not available — returning placeholder.")
+                    if self.cost_tracker:
+                        self.cost_tracker.record_video("kling-v2.1-master", duration, sandbox=True)
                     return _SANDBOX_VIDEO_URL
                 raise
             data = resp.json()
@@ -104,6 +115,8 @@ class MuAPIVideoGenerator:
             raise ValueError(f"No request_id in Kling Master response: {data}")
 
         result = await self._poll_until_done(request_id, timeout=600)
+        if self.cost_tracker:
+            self.cost_tracker.record_video("kling-v2.1-master", duration)
         return self._extract_url(result)
 
     def _extract_url(self, result: dict) -> str:

@@ -10,17 +10,21 @@ from tools.muapi_image_generator import MuAPIImageGenerator
 from tools.muapi_video_generator import MuAPIVideoGenerator
 from tools.muapi_uploader import upload_image_from_url
 from utils.video import concatenate_videos, download_video
+from utils.cost_tracker import CostTracker
 
 
 ProgressCallback = Callable[[str, str, int], Awaitable[None]]
 
 
 class Script2VideoPipeline:
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: Optional[str] = None, cost_tracker: Optional[CostTracker] = None):
         self.api_key = api_key or os.environ["MUAPI_KEY"]
+        # Accept a shared tracker (so Idea2VideoPipeline can total cost across
+        # scenes) but default to owning one, so this pipeline works standalone.
+        self.cost_tracker = cost_tracker or CostTracker()
         self.storyboard_artist = StoryboardArtist()
         self.image_gen = MuAPIImageGenerator(api_key=self.api_key)
-        self.video_gen = MuAPIVideoGenerator(api_key=self.api_key)
+        self.video_gen = MuAPIVideoGenerator(api_key=self.api_key, cost_tracker=self.cost_tracker)
 
     async def run(
         self,
