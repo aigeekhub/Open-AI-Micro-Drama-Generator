@@ -17,6 +17,9 @@ class Idea2VideoPipeline:
         self.screenwriter = Screenwriter()
         self.character_extractor = CharacterExtractor()
         self.script2video = Script2VideoPipeline(api_key=self.api_key)
+        # Same instance is reused across every scene's run() call below, so
+        # its cost tracker naturally accumulates across the whole video.
+        self.cost_tracker = self.script2video.cost_tracker
 
     async def run(
         self,

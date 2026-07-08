@@ -74,6 +74,7 @@ class JobResult(BaseModel):
     status: str
     video_url: str | None = None
     error: str | None = None
+    cost_usd: float | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -132,10 +133,17 @@ async def run_pipeline(job_id: str, req: GenerateRequest) -> None:
         job["status"] = "completed"
         job["video_url"] = video_url
 
+        # Best-effort cost estimate for an embedding KabOozi host — see
+        # utils/cost_tracker.py for exactly what this does and doesn't cover.
+        cost_summary = pipeline.cost_tracker.summary()
+        job["cost_usd"] = cost_summary["cost_usd"]
+
         complete_event = {
             "type": "complete",
             "video_url": video_url,
             "progress": 100,
+            "cost_usd": cost_summary["cost_usd"],
+            "cost_note": cost_summary["note"],
         }
         job["events"].append(complete_event)
         await queue.put(complete_event)
@@ -230,6 +238,7 @@ async def get_result(job_id: str):
         status=job["status"],
         video_url=job.get("video_url"),
         error=job.get("error"),
+        cost_usd=job.get("cost_usd"),
     )
 
 

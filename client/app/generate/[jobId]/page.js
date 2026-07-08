@@ -6,6 +6,7 @@ import PipelineProgress from "../../../components/PipelineProgress";
 import VideoResult from "../../../components/VideoResult";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { reportGenerationUsage } from "../../../lib/kabooziClient";
 
 export default function GeneratePage() {
   const { jobId } = useParams();
@@ -45,6 +46,7 @@ export default function GeneratePage() {
           setStatus("completed");
           setVideoUrl(event.video_url);
           setCurrentMessage("Video generation complete!");
+          reportGenerationUsage(event.cost_usd);
           es.close();
         } else if (event.type === "error") {
           setStatus("failed");
@@ -67,6 +69,7 @@ export default function GeneratePage() {
               setStatus("completed");
               setVideoUrl(data.video_url);
               setProgress(100);
+              reportGenerationUsage(data.cost_usd);
             } else if (data.status === "failed") {
               setStatus("failed");
               setErrorMsg(data.error || "Unknown error");
